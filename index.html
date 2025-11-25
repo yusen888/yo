@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>sonic0 POW - terminal</title>
+<style>
+  :root{--bg:#070707;--panel:#0f0f0f;--line:#111;--text:#e6e6e6;--muted:#9a9a9a;--accent:#cfcfcf;}
+  html,body{height:100%;margin:0;background:linear-gradient(180deg,var(--bg),#050505);font-family: "Courier New", monospace;}
+  .wrap{max-width:880px;margin:28px auto;padding:18px;border:1px solid #222;background:linear-gradient(180deg,var(--panel),#0b0b0b);box-shadow:0 6px 30px rgba(0,0,0,.8);color:var(--text);border-radius:6px;position:relative;overflow:hidden;}
+  /* scanning */
+  .scan{position:absolute;inset:0;pointer-events:none;mix-blend-mode:screen}
+  .scan:before{content:"";position:absolute;left:-50%;top:0;width:200%;height:100%;background:linear-gradient(90deg,transparent 45%,rgba(255,255,255,.03) 50%,transparent 55%);transform:skewX(-18deg);animation:scan 6s linear infinite}
+  @keyframes scan{0%{transform:translateX(-100%) skewX(-18deg)}100%{transform:translateX(100%) skewX(-18deg)}}
+  /* terminal area */
+  h1{margin:0 0 8px 0;font-size:18px;color:#fff;}
+  .term{background:#020202;border:1px solid #1b1b1b;padding:18px;min-height:320px;color:var(--text);border-radius:4px;position:relative;overflow:auto;white-space:pre-wrap;font-size:13px;line-height:1.45}
+  .type-line{display:block;opacity:0;animation:fadeIn .6s forwards}
+  @keyframes fadeIn{to{opacity:1}}
+  .prompt{color:var(--muted);margin-top:10px}
+  .controls{display:flex;gap:12px;margin-top:14px;align-items:center;flex-wrap:wrap}
+  .btn{background:#111;border:1px solid #2a2a2a;padding:8px 12px;color:var(--text);cursor:pointer;border-radius:4px;font-family:inherit}
+  .btn:active{transform:translateY(1px)}
+  .small{font-size:12px;padding:6px 10px}
+  .muted{color:var(--muted);font-size:12px}
+  .row{display:flex;gap:12px;align-items:center}
+  .socials{margin-top:12px}
+  .socials a{color:var(--text);text-decoration:underline;margin-right:18px;font-size:13px}
+  .panel-row{display:flex;justify-content:space-between;align-items:center;margin-top:12px;gap:12px;flex-wrap:wrap}
+  .info{background:#080808;padding:10px;border:1px solid #171717;border-radius:4px;min-width:200px}
+  .powerbar{height:8px;background:#151515;border:1px solid #202020;border-radius:4px;overflow:hidden;margin-top:6px}
+  .powerfill{height:100%;background:linear-gradient(90deg,#bdbdbd,#8e8e8e);width:10%}
+  /* input modal */
+  .modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:60}
+  .modal{background:#0b0b0b;padding:18px;border-radius:6px;border:1px solid #222;min-width:300px}
+  .modal input{width:100%;padding:8px;border-radius:4px;border:1px solid #222;background:#060606;color:var(--text);margin-bottom:10px;font-family:inherit}
+  .hint{color:var(--muted);font-size:12px;margin-top:8px}
+  .footer{margin-top:14px;color:var(--muted);font-size:12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}
+  .token{font-family:monospace;background:#080808;padding:6px;border-radius:4px;border:1px solid #171717}
+  /* blinking cursor */
+  .cursor{display:inline-block;width:8px;height:14px;background:#e6e6e6;margin-left:6px;vertical-align:middle;animation:blink 1s steps(2) infinite}
+  @keyframes blink{0%{opacity:1}50%{opacity:0}100%{opacity:1}}
+  /* responsive */
+  @media(max-width:540px){.wrap{margin:8px;padding:12px}.term{min-height:260px;font-size:12px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="scan" aria-hidden="true"></div>
+  <h1>sonic0 POW</h1>
+
+  <div id="term" class="term" aria-live="polite"></div>
+
+  <div class="controls">
+    <button class="btn small" id="btnBind">[1] Bind Wallet</button>
+    <button class="btn small" id="btnInvite">[2] Invite Friend</button>
+    <button class="btn small" id="btnTeam">[3] View Team</button>
+    <button class="btn small" id="btnLink">Generate Invite Link</button>
+    <div style="flex:1"></div>
+    <div class="muted">Commands: 1-Bind 2-Invite 3-View</div>
+  </div>
+
+  <div class="panel-row">
+    <div class="info">
+      <div class="muted">Current Power</div>
+      <div id="powerTxt" style="font-weight:700">0 Sonic0/min</div>
+      <div class="powerbar" aria-hidden="true"><div id="powerFill" class="powerfill"></div></div>
+    </div>
+    <div class="info">
+      <div class="muted">Mined (Sonic0)</div>
+      <div id="minedTxt" style="font-weight:700">0</div>
+      <div class="muted" id="inviteTxt">Invited: 0  (每邀请 +5 Sonic0/min)</div>
+    </div>
+    <div class="info">
+      <div class="muted">Wallet</div>
+      <div id="walletTxt" style="font-weight:700">Not bound</div>
+      <div class="hint">绑定钱包后挖矿自动开始</div>
+    </div>
+  </div>
+
+  <div class="socials">
+    <a href=" " target="_blank">X</a >
+    <a href="https://t.me/HUBA886" target="_blank">TG</a >
+    <a href="https://zora.co/@sonic1" target="_blank">Zora</a >
+  </div>
+
+  <div class="footer">
+    <div class="muted">Token (Sonic1) Contract: <span class="token">0x0ad828c8a5984409acc6b52deaa2445e0b5cceaf</span></div>
+    <div class="muted">Phase 4: 可以按比例将挖出的 <b>$sonic0</b> 转换为 <b>$sonic1</b></div>
+  </div>
+</div>
+
+<!-- modal -->
+<div id="modalBg" class="modal-bg">
+  <div class="modal" role="dialog" aria-modal="true">
+    <div id="modalTitle" style="font-weight:700;margin-bottom:8px">Input</div>
+    <input id="modalInput" type="text" autocomplete="off" />
+    <div style="text-align:right">
+      <button class="btn small" id="modalOk">OK</button>
+      <button class="btn small" id="modalCancel">Cancel</button>
+    </div>
+    <div class="hint" id="modalHint"></div>
+  </div>
+</div>
+
+<script>
+/* --- Data model stored in localStorage --- */
+const STORAGE_KEY = 'sonic0_v2_user';
+let data = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null') || {
+  username: null, wallet: null, basePower: 10, inviteCount: 0, bonusPower: 0, mined: 0, team: []
+};
+// read ref param (inviter)
+const params = new URLSearchParams(location.search);
+const ref = params.get('ref'); // inviter wallet
+
+/* --- Terminal typing renderer --- */
+const term = document.getElementById('term');
+function tput(text, delay=6){
+  // append lines with slight stagger
+  const span = document.createElement('div');
+  span.className = 'type-line';
+  span.textContent = text;
+  term.appendChild(span);
+  term.scrollTop = term.scrollHeight;
+}
+
+/* --- UI elements --- */
+const walletTxt = document.getElementById('walletTxt');
+const minedTxt = document.getElementById('minedTxt');
+const powerTxt = document.getElementById('powerTxt');
+const powerFill = document.getElementById('powerFill');
+const inviteTxt = document.getElementById('inviteTxt');
+
+/* --- Modal control (no alert/prompt) --- */
+const modalBg = document.getElementById('modalBg');
+const modalInput = document.getElementById('modalInput');
+const modalTitle = document.getElementById('modalTitle');
+const modalHint = document.getElementById('modalHint');
+const modalOk = document.getElementById('modalOk');
+const modalCancel = document.getElementById('modalCancel');
+let modalResolve = null;
+function openModal(title, placeholder=''){
+  modalTitle.textContent = title;
+  modalInput.value = '';
+  modalInput.placeholder = placeholder;
+  modalHint.textContent = '';
+  modalBg.style.display = 'flex';
+  modalInput.focus();
+  return new Promise(res => { modalResolve = res; });
+}
+modalOk.onclick = ()=>{ modalBg.style.display='none'; modalResolve(modalInput.value.trim()); };
+modalCancel.onclick = ()=>{ modalBg.style.display='none'; modalResolve(null); };
+
+/* --- helpers --- */
+function save(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); }
+function format(n){ return Math.floor(n); }
+function updateUI(){
+  walletTxt.textContent = data.wallet || 'Not bound';
+  minedTxt.textContent = format(data.mined);
+  const power = data.basePower + data.bonusPower;
+  powerTxt.textContent = `${power} Sonic0/min`;
+  const pct = Math.min(100, (power / (data.basePower + Math.max(20,data.inviteCount*5+10))) * 100);
+  powerFill.style.width = pct + '%';
+  inviteTxt.textContent = `Invited: ${data.inviteCount}  (每邀请好友 +5 Sonic0/min)`;
+}
+
+/* --- initial greet --- */
+(async function init(){
+  // username
+  if(!data.username){
+    const name = await openModal('Enter custom name', 'Your display name');
+    data.username = name || 'Player';
+    data.team.push(data.username);
+    save();
+  }
+  tput(`> welcome, ${data.username}`);
+  tput('> sonic0 POW CLI initialising...');
+  // handle ref inviter: if present, simulate that inviter invited this user
+  if(ref){
+    tput(`> joined via invite from ${ref}`);
+    // record that inviter would get +1 invite (simulated locally)
+    // we also show that this user was added to their team locally
+    data.invitedBy = ref;
+    save();
+    tput('> your inviter will receive +5 Sonic0/min (recorded)');
+  }
+  tput('> type commands below or use buttons (1 Bind 2 Invite 3 Team)');
+  updateUI();
+})();
+
+/* --- mining loop (per second) --- */
+let lastTick = Date.now();
+setInterval(()=>{
+  const now = Date.now();
+  const elapsed = (now - lastTick)/1000;
+  lastTick = now;
+  if(data.wallet){
+    const perSec = (data.basePower + data.bonusPower)/60;
+    data.mined += perSec * elapsed;
+    save();
+    updateUI();
+    // minor terminal animation
+    // every 15s output a short line
+    if(Math.floor(data.mined) % 15 === 0){
+      // no spam
+    }
+  }
+},1000);
+
+/* --- commands --- */
+document.getElementById('btnBind').onclick = async ()=>{
+  const val = await openModal('Bind wallet address', '0x...');
+  if(val){
+    data.wallet = val;
+    if(!data.team.includes(data.username)) data.team.push(data.username);
+    save();
+    tput(`> wallet bound: ${val}`);
+    updateUI();
+  } else {
+    tput('> bind cancelled');
+  }
+};
+
+document.getElementById('btnInvite').onclick = async ()=>{
+  if(!data.wallet){ tput('> bind wallet first to start mining & generate invites'); return; }
+  const friend = await openModal('Invite - friend name', 'Friend name');
+  if(!friend){ tput('> invite cancelled'); return; }
+  // simulate invite success immediately for MVP
+  data.inviteCount += 1;
+  data.bonusPower = (data.inviteCount) * 5;
+  data.team.push(friend);
+  save();
+  tput(`> invite success: ${friend} joined your team`);
+  tput(`> bonus +5 Sonic0/min applied (total bonus ${data.bonusPower} Sonic0/min)`);
+  updateUI();
+};
+
+document.getElementById('btnTeam').onclick = ()=>{
+  tput('> team members:\n' + data.team.map((m,i)=>`  ${i+1}. ${m}`).join('\n'));
+};
+
+document.getElementById('btnLink').onclick = ()=>{
+  if(!data.wallet){ tput('> bind wallet first to generate invite link'); return; }
+  const url = location.origin + location.pathname + '?ref=' + encodeURIComponent(data.wallet);
+  navigator.clipboard.writeText(url).then(()=>{
+    tput('> invite link copied to clipboard');
+    tput('> ' + url);
+  }).catch(()=>{ tput('> copy failed, link: ' + url); });
+};
+
+/* keyboard shortcuts */
+document.addEventListener('keydown', (e)=>{
+  if(e.key==='1') document.getElementById('btnBind').click();
+  if(e.key==='2') document.getElementById('btnInvite').click();
+  if(e.key==='3') document.getElementById('btnTeam').click();
+});
+
+/* auto-detect incoming ref and give inviter ack (local simulation) */
+if(ref){
+  // show ephemeral note
+  setTimeout(()=>{ tput(`> recorded incoming invite param from ${ref}`); },800);
+}
+
+/* final UI update */
+updateUI();
+</script>
+</body>
+</html>
